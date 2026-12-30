@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hacé tu pedido</title>
+<style>
+  :root { --tinta:#17211d; --suave:#5b6963; --linea:#dce3df; --fondo:#f5f7f6; --papel:#fff; --verde:#0a6b4f; --verde-claro:#e3f2ec; --alerta:#a63a0e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.45 system-ui,"Segoe UI",Roboto,sans-serif; color:var(--tinta); background:var(--fondo); padding-bottom:104px; }
+  header, main { max-width:680px; margin:0 auto; padding:0 16px; }
+  header { padding-top:28px; padding-bottom:8px; }
+  h1 { margin:0; font-size:1.75rem; line-height:1.15; letter-spacing:-.02em; }
+  header p { margin:6px 0 0; color:var(--suave); }
+  h2 { font-size:1.05rem; margin:28px 0 8px; }
+  .aviso { background:#fff4d6; border-radius:8px; padding:10px 12px; margin-top:14px; font-size:.92rem; }
+  .lista { background:var(--papel); border:1px solid var(--linea); border-radius:12px; overflow:hidden; }
+  .prod { display:flex; align-items:center; gap:12px; padding:12px 14px; }
+  .prod + .prod { border-top:1px solid var(--linea); }
+  .info { flex:1; min-width:0; }
+  .nombre { font-weight:600; overflow-wrap:anywhere; }
+  .precio { font-variant-numeric:tabular-nums; }
+  .nota { font-size:.85rem; color:var(--alerta); }
+  .agotado .nombre, .agotado .precio { color:var(--suave); }
+  .cant { display:flex; align-items:center; }
+  .cant button { width:44px; height:44px; border:1px solid var(--linea); background:var(--papel); color:var(--verde); border-radius:10px; font-size:1.35rem; line-height:1; cursor:pointer; }
+  .cant button:disabled { color:#a9b3ae; cursor:default; }
+  .cant output { min-width:36px; text-align:center; font-weight:600; font-variant-numeric:tabular-nums; }
+  .barra { position:fixed; inset:auto 0 0 0; background:var(--papel); border-top:1px solid var(--linea); }
+  .barra div { max-width:680px; margin:0 auto; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .barra strong { display:block; font-size:1.25rem; font-variant-numeric:tabular-nums; }
+  .barra small { color:var(--suave); }
+  .principal { min-height:48px; padding:0 22px; border:0; border-radius:10px; background:var(--verde); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
+  .principal:disabled { background:#8fa39b; cursor:default; }
+  .secundario { min-height:48px; padding:0 16px; border:0; background:none; color:var(--verde); font:inherit; font-weight:600; cursor:pointer; }
+  :focus-visible { outline:3px solid #58b896; outline-offset:2px; }
+  dialog { border:0; border-radius:16px; padding:22px; width:min(480px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; color:var(--tinta); }
+  dialog::backdrop { background:rgba(15,30,24,.5); }
+  dialog h2 { margin:0 0 10px; font-size:1.3rem; }
+  .resumen { list-style:none; padding:0; margin:0 0 8px; }
+  .resumen li { display:flex; justify-content:space-between; gap:12px; padding:5px 0; font-variant-numeric:tabular-nums; }
+  .resumen .total { border-top:1px solid var(--linea); margin-top:5px; padding-top:9px; font-weight:700; }
+  label.campo { display:block; margin-top:12px; font-weight:600; }
+  label.campo input { display:block; width:100%; height:48px; margin-top:4px; padding:0 12px; border:1px solid #aebbb5; border-radius:10px; font:inherit; }
+  fieldset { border:0; padding:0; margin:16px 0 0; }
+  legend { font-weight:600; padding:0; margin-bottom:6px; }
+  .pago { display:flex; gap:10px; align-items:center; border:1px solid var(--linea); border-radius:10px; padding:12px; margin-top:8px; cursor:pointer; }
+  .pago:has(input:checked) { border-color:var(--verde); background:var(--verde-claro); }
+  .pago.off { color:var(--suave); cursor:default; }
+  .pago input { width:20px; height:20px; accent-color:var(--verde); margin:0; }
+  .error { color:var(--alerta); margin:12px 0 0; min-height:1.4em; }
+  .acciones { display:flex; justify-content:space-between; gap:8px; margin-top:6px; }
+  .trampa { position:absolute; left:-9999px; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="tienda"></h1>
+  <p>Elegí tus productos y retiralos en el local.</p>
+  <div class="aviso" id="demo" hidden>Modo demo: los productos son de ejemplo y el pedido no se envía.</div>
+</header>
+<main id="catalogo" aria-live="polite"><p>Cargando productos…</p></main>
+
+<div class="barra"><div>
+  <span><small id="unidades">Todavía no elegiste nada</small><strong id="total">$0</strong></span>
+  <button class="principal" id="continuar" disabled>Continuar</button>
+</div></div>
+
+<dialog id="caja" aria-labelledby="titulo-caja">
+  <form id="form" novalidate>
+    <h2 id="titulo-caja">Tu pedido</h2>
+    <ul class="resumen" id="resumen"></ul>
+    <label class="campo">Nombre<input name="nombre" autocomplete="name" maxlength="60"></label>
+    <label class="campo">WhatsApp<input name="telefono" type="tel" inputmode="tel" autocomplete="tel" maxlength="25" placeholder="Ej.: 11 5555 5555"></label>
+    <input class="trampa" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <fieldset>
+      <legend>¿Cómo querés pagar?</legend>
+      <label class="pago"><input type="radio" name="pago" value="local" checked> Pagar en el local</label>
+      <label class="pago off"><input type="radio" name="pago" value="online" disabled> Pagar online (próximamente)</label>
+    </fieldset>
+    <p class="error" id="error" role="alert"></p>
+    <div class="acciones">
+      <button type="button" class="secundario" id="volver">Volver</button>
+      <button class="principal" id="enviar">Confirmar pedido</button>
+    </div>
+  </form>
+  <div id="listo" hidden>
+    <h2>¡Pedido recibido!</h2>
+    <p id="mensaje"></p>
+    <button class="principal" id="otro">Hacer otro pedido</button>
+  </div>
+</dialog>
+
+<script>
+// ===== CONFIGURACIÓN =====
+const NOMBRE_TIENDA = 'Tienda Demo';
+// Dirección de tu n8n, sin barra al final. Ej.: 'https://tu-usuario.app.n8n.cloud'
+// Vacío = modo demo.
+const N8N_URL = 'https://botinventario.app.n8n.cloud';
+// =========================
+
+const DEMO = [
+  { id:'P001', nombre:'Remera negra M', categoria:'Ropa', precio:18500, stock:24, ultimas:false },
+  { id:'P009', nombre:'Short deportivo negro M', categoria:'Ropa', precio:24900, stock:4, ultimas:true },
+  { id:'P002', nombre:'Gorra azul', categoria:'Accesorios', precio:14900, stock:5, ultimas:true },
+  { id:'P014', nombre:'Lentes de sol clásicos', categoria:'Accesorios', precio:23500, stock:0, ultimas:false },
+  { id:'P003', nombre:'Taza blanca', categoria:'Hogar', precio:8900, stock:21, ultimas:false },
+  { id:'P016', nombre:'Mate de acero', categoria:'Hogar', precio:19900, stock:8, ultimas:false },
+];
+const MAXIMO = 20;
+const $ = id => document.getElementById(id);
+const pesos = n => '$' + n.toLocaleString('es-AR');
+const carrito = new Map();
+let productos = [];
+
+$('tienda').textContent = document.title = NOMBRE_TIENDA;
+$('demo').hidden = !!N8N_URL;
+
+function crear(tag, clase, texto) {
+  const e = document.createElement(tag);
+  if (clase) e.className = clase;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+async function cargar() {
+  try {
+    if (N8N_URL) {
+      const r = await fetch(N8N_URL + '/webhook/tienda-catalogo');
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      productos = (await r.json()).productos;
+    } else productos = DEMO;
+    for (const [id, n] of carrito) {
+      const p = productos.find(x => x.id === id);
+      const tope = p ? Math.min(n, p.stock) : 0;
+      tope > 0 ? carrito.set(id, tope) : carrito.delete(id);
+    }
+    mostrar();
+  } catch (e) {
+    console.error(e);
+    const b = crear('button', 'secundario', 'Reintentar');
+    b.onclick = cargar;
+    $('catalogo').replaceChildren(crear('p', '', 'No pudimos cargar los productos. Revisá tu conexión.'), b);
+  }
+}
+
+function mostrar() {
+  const main = $('catalogo');
+  main.replaceChildren();
+  for (const cat of [...new Set(productos.map(p => p.categoria))]) {
+    main.append(crear('h2', '', cat));
+    const lista = crear('div', 'lista');
+    for (const p of productos.filter(x => x.categoria === cat)) lista.append(fila(p));
+    main.append(lista);
+  }
+  actualizar();
+}
+
+function fila(p) {
+  const f = crear('div', 'prod' + (p.stock > 0 ? '' : ' agotado'));
+  const info = crear('div', 'info');
+  info.append(crear('div', 'nombre', p.nombre), crear('div', 'precio', pesos(p.precio)));
+  if (p.stock <= 0) info.append(crear('div', 'nota', 'Agotado'));
+  else if (p.ultimas) info.append(crear('div', 'nota', p.stock === 1 ? '¡Última unidad!' : `¡Últimas ${p.stock}!`));
+  f.append(info);
+  if (p.stock > 0) {
+    const tope = Math.min(p.stock, MAXIMO);
+    const c = crear('div', 'cant');
+    const menos = crear('button', '', '−'), mas = crear('button', '', '+'), out = crear('output');
+    menos.setAttribute('aria-label', 'Quitar ' + p.nombre);
+    mas.setAttribute('aria-label', 'Agregar ' + p.nombre);
+    const pintar = () => {
+      const n = carrito.get(p.id) || 0;
+      out.textContent = n; menos.disabled = n === 0; mas.disabled = n >= tope;
+    };
+    const sumar = d => {
+      const n = Math.max(0, Math.min(tope, (carrito.get(p.id) || 0) + d));
+      n ? carrito.set(p.id, n) : carrito.delete(p.id);
+      pintar(); actualizar();
+    };
+    menos.onclick = () => sumar(-1);
+    mas.onclick = () => sumar(1);
+    pintar();
+    c.append(menos, out, mas);
+    f.append(c);
+  }
+  return f;
+}
+
+const items = () => [...carrito].map(([id, cantidad]) => ({ ...productos.find(p => p.id === id), cantidad }));
+const suma = () => items().reduce((t, i) => t + i.precio * i.cantidad, 0);
+
+function actualizar() {
+  const n = [...carrito.values()].reduce((a, b) => a + b, 0);
+  $('total').textContent = pesos(suma());
+  $('unidades').textContent = n ? `${n} ${n === 1 ? 'producto' : 'productos'}` : 'Todavía no elegiste nada';
+  $('continuar').disabled = !n;
+}
+
+$('continuar').onclick = () => {
+  const ul = $('resumen');
+  ul.replaceChildren();
+  for (const i of items()) {
+    const li = crear('li');
+    li.append(crear('span', '', `${i.cantidad} × ${i.nombre}`), crear('span', '', pesos(i.precio * i.cantidad)));
+    ul.append(li);
+  }
+  const t = crear('li', 'total');
+  t.append(crear('span', '', 'Total'), crear('span', '', pesos(suma())));
+  ul.append(t);
+  $('error').textContent = '';
+  $('form').hidden = false; $('listo').hidden = true;
+  $('caja').showModal();
+};
+$('volver').onclick = $('otro').onclick = () => $('caja').close();
+
+$('form').onsubmit = async ev => {
+  ev.preventDefault();
+  const d = new FormData(ev.target);
+  const nombre = d.get('nombre').trim(), telefono = d.get('telefono').replace(/\D/g, '');
+  if (nombre.length < 2) return void ($('error').textContent = 'Escribí tu nombre.');
+  if (telefono.length < 10 || telefono.length > 15) return void ($('error').textContent = 'Escribí tu WhatsApp con código de área.');
+  $('error').textContent = '';
+  $('enviar').disabled = true; $('enviar').textContent = 'Enviando…';
+  const pedido = { nombre, telefono, web: d.get('web'), pago: d.get('pago'), items: [...carrito].map(([id, cantidad]) => ({ id, cantidad })) };
+  try {
+    let r;
+    if (N8N_URL) {
+      // Se manda como formulario: evita problemas de permisos entre sitios (CORS).
+      const resp = await fetch(N8N_URL + '/webhook/tienda-pedido', { method: 'POST', body: new URLSearchParams({ pedido: JSON.stringify(pedido) }) });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      r = await resp.json();
+    } else r = { ok: true, id: 'DEMO', total: suma() };
+    if (!r.ok) { $('error').textContent = r.error; cargar(); return; }
+    $('mensaje').textContent = `Tu pedido es el ${r.id}. Pagás ${pesos(r.total)} al retirarlo en el local. Te vamos a confirmar por WhatsApp.`;
+    $('form').hidden = true; $('listo').hidden = false;
+    carrito.clear();
+    cargar();
+  } catch (e) {
+    console.error(e);
+    $('error').textContent = 'No pudimos confirmar si el pedido llegó. Antes de repetirlo, consultanos por WhatsApp.';
+  } finally {
+    $('enviar').disabled = false; $('enviar').textContent = 'Confirmar pedido';
+  }
+};
+
+cargar();
+</script>
+</body>
+</html>
