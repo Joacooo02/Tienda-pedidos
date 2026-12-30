@@ -32,6 +32,9 @@
   .barra small { color:var(--suave); }
   .principal { min-height:48px; padding:0 22px; border:0; border-radius:10px; background:var(--verde); color:#fff; font:inherit; font-weight:600; cursor:pointer; }
   .principal:disabled { background:#8fa39b; cursor:default; }
+  .boton { display:flex; align-items:center; justify-content:center; text-decoration:none; margin-bottom:6px; }
+  .boton[hidden] { display:none; }
+  #listo .secundario { width:100%; }
   .secundario { min-height:48px; padding:0 16px; border:0; background:none; color:var(--verde); font:inherit; font-weight:600; cursor:pointer; }
   :focus-visible { outline:3px solid #58b896; outline-offset:2px; }
   dialog { border:0; border-radius:16px; padding:22px; width:min(480px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; color:var(--tinta); }
@@ -87,7 +90,8 @@
   <div id="listo" hidden>
     <h2>¡Pedido recibido!</h2>
     <p id="mensaje"></p>
-    <button class="principal" id="otro">Hacer otro pedido</button>
+    <a class="principal boton" id="avisar" target="_blank" rel="noopener" hidden>Avisar por WhatsApp</a>
+    <button class="secundario" id="otro">Hacer otro pedido</button>
   </div>
 </dialog>
 
@@ -97,6 +101,8 @@ const NOMBRE_TIENDA = 'Tienda Demo';
 // Dirección de tu n8n, sin barra al final. Ej.: 'https://tu-usuario.app.n8n.cloud'
 // Vacío = modo demo.
 const N8N_URL = 'https://botinventario.app.n8n.cloud';
+// WhatsApp de la tienda, solo números y con código de país. Vacío = sin botón.
+const WHATSAPP = '15556680173';
 // =========================
 
 const DEMO = [
@@ -232,7 +238,9 @@ $('form').onsubmit = async ev => {
       r = await resp.json();
     } else r = { ok: true, id: 'DEMO', total: suma() };
     if (!r.ok) { $('error').textContent = r.error; cargar(); return; }
-    $('mensaje').textContent = `Tu pedido es el ${r.id}. Pagás ${pesos(r.total)} al retirarlo en el local. Te vamos a confirmar por WhatsApp.`;
+    $('mensaje').textContent = `Tu pedido es el ${r.id}. Pagás ${pesos(r.total)} al retirarlo en el local.` + (WHATSAPP ? ' Avisanos por WhatsApp para seguir el estado.' : '');
+    $('avisar').hidden = !WHATSAPP;
+    $('avisar').href = `https://wa.me/${WHATSAPP}?text=` + encodeURIComponent(`Hola, hice el pedido ${r.id} por la web.`);
     $('form').hidden = true; $('listo').hidden = false;
     carrito.clear();
     cargar();
